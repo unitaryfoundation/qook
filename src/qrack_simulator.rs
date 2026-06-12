@@ -507,7 +507,7 @@ impl QrackSimulator {
         self.check_error()
     }
 
-    pub fn mcu(&self, c: Vec<u64>, q: u64, th: f64, ph: f64, la: f64) -> Result<(), QrackError> {
+    pub fn mcu(&self, c: Vec<u64>, q: u64, th: f64, ph: f64, la: f64, ga: f64) -> Result<(), QrackError> {
         // Multi-controlled arbitraty unitary
         //
         // If all controlled qubits are `|1>` then the unitary gate described by
@@ -525,7 +525,7 @@ impl QrackSimulator {
 
         let mut _c = c.to_vec();
         unsafe {
-            qrack_system::MCU(self.sid, _c.len() as u64, _c.as_mut_ptr(), q, th, ph, la);
+            qrack_system::MCU(self.sid, _c.len() as u64, _c.as_mut_ptr(), q, th, ph, la, ga);
         }
         self.check_error()
     }
@@ -711,7 +711,7 @@ impl QrackSimulator {
         self.check_error()
     }
 
-    pub fn macu(&self, c: Vec<u64>, q: u64, th: f64, ph: f64, la: f64) -> Result<(), QrackError> {
+    pub fn macu(&self, c: Vec<u64>, q: u64, th: f64, ph: f64, la: f64, ga: f64) -> Result<(), QrackError> {
         // Anti multi-controlled arbitraty unitary
         //
         // If all controlled qubits are `|0>` then the unitary gate described by
@@ -729,7 +729,7 @@ impl QrackSimulator {
 
         let mut _c = c.to_vec();
         unsafe {
-            qrack_system::MACU(self.sid, _c.len() as u64, _c.as_mut_ptr(), q, th, ph, la);
+            qrack_system::MACU(self.sid, _c.len() as u64, _c.as_mut_ptr(), q, th, ph, la, ga);
         }
         self.check_error()
     }
@@ -3383,6 +3383,52 @@ impl QrackSimulator {
 
         unsafe {
             qrack_system::Normalize(self.sid);
+        }
+        self.check_error()
+    }
+
+    // This method implemented by (Anthropic) Claude
+    pub fn lossy_out_to_file(&self, f: &str, p: u64, b: u64) -> Result<(), QrackError> {
+        // Write lossy (near-Clifford) state to file
+        //
+        // Writes the current near-Clifford simulator state to a file in a
+        // lossy compressed format. The precision parameter 'p' is capped at
+        // the simulator's qubit count. 'b' controls the bit-width of the
+        // compressed representation.
+        //
+        // Args:
+        //     f(string): Path to the output file
+        //     p(u64): Precision (number of qubits to serialize; capped at num_qubits())
+        //     b(u64): Bit-width of the compressed representation
+        //
+        // Raises:
+        //     RuntimeError: QrackSimulator raised an exception.
+
+        let nq = self.num_qubits()?;
+        let p_capped = p.min(nq);
+        let filename = std::ffi::CString::new(f).map_err(|_| QrackError{})?;
+        unsafe {
+            qrack_system::lossy_out_to_file(self.sid, filename.as_ptr() as *mut i8, p_capped as i32, b as i32);
+        }
+        self.check_error()
+    }
+
+    // This method implemented by (Anthropic) Claude
+    pub fn lossy_in_from_file(&self, f: &str) -> Result<(), QrackError> {
+        // Read lossy (near-Clifford) state from file
+        //
+        // Reads a near-Clifford simulator state from a file previously written
+        // by lossy_out_to_file().
+        //
+        // Args:
+        //     f(string): Path to the input file
+        //
+        // Raises:
+        //     RuntimeError: QrackSimulator raised an exception.
+
+        let filename = std::ffi::CString::new(f).map_err(|_| QrackError{})?;
+        unsafe {
+            qrack_system::lossy_in_from_file(self.sid, filename.as_ptr() as *mut i8);
         }
         self.check_error()
     }

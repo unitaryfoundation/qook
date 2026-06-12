@@ -6,7 +6,6 @@ pub const ENABLE_ENV_VARS: u32 = 1;
 pub const ENABLE_FMA: u32 = 1;
 pub const ENABLE_INTRINSICS: u32 = 1;
 pub const ENABLE_OCL_MEM_GUARDS: u32 = 1;
-pub const ENABLE_OPENCL: u32 = 1;
 pub const ENABLE_OOO_OCL: u32 = 1;
 pub const ENABLE_PTHREAD: u32 = 1;
 pub const ENABLE_QBDT: u32 = 1;
@@ -14,7 +13,7 @@ pub const SEED_DEVRAND: u32 = 1;
 pub const ENABLE_QUNIT_CPU_PARALLEL: u32 = 1;
 pub const FPPOW: u32 = 5;
 pub const PSTRIDEPOW: u32 = 12;
-pub const QBCAPPOW: u32 = 8;
+pub const QBCAPPOW: u32 = 10;
 pub const UINTPOW: u32 = 6;
 pub const CPP_STD: u32 = 14;
 pub const ENABLE_COMPLEX_X2: u32 = 1;
@@ -126,6 +125,17 @@ extern "C" {
 }
 extern "C" {
     pub fn qstabilizer_in_from_file(sid: uintq, f: *mut ::std::os::raw::c_char);
+}
+extern "C" {
+    pub fn lossy_out_to_file(
+        sid: uintq,
+        f: *mut ::std::os::raw::c_char,
+        p: ::std::os::raw::c_int,
+        b: ::std::os::raw::c_int,
+    );
+}
+extern "C" {
+    pub fn lossy_in_from_file(sid: uintq, f: *mut ::std::os::raw::c_char);
 }
 extern "C" {
     pub fn HighestProbAll(sid: uintq, r: *mut uintq);
@@ -384,7 +394,16 @@ extern "C" {
     pub fn MCAdjT(sid: uintq, n: uintq, c: *mut uintq, q: uintq);
 }
 extern "C" {
-    pub fn MCU(sid: uintq, n: uintq, c: *mut uintq, q: uintq, theta: f64, phi: f64, lambda: f64);
+    pub fn MCU(
+        sid: uintq,
+        n: uintq,
+        c: *mut uintq,
+        q: uintq,
+        theta: f64,
+        phi: f64,
+        lambda: f64,
+        gamma: f64,
+    );
 }
 extern "C" {
     pub fn MCMtrx(sid: uintq, n: uintq, c: *mut uintq, m: *mut f64, q: uintq);
@@ -414,7 +433,16 @@ extern "C" {
     pub fn MACAdjT(sid: uintq, n: uintq, c: *mut uintq, q: uintq);
 }
 extern "C" {
-    pub fn MACU(sid: uintq, n: uintq, c: *mut uintq, q: uintq, theta: f64, phi: f64, lambda: f64);
+    pub fn MACU(
+        sid: uintq,
+        n: uintq,
+        c: *mut uintq,
+        q: uintq,
+        theta: f64,
+        phi: f64,
+        lambda: f64,
+        gamma: f64,
+    );
 }
 extern "C" {
     pub fn MACMtrx(sid: uintq, n: uintq, c: *mut uintq, m: *mut f64, q: uintq);
@@ -737,6 +765,9 @@ extern "C" {
     pub fn SetNcrp(sid: uintq, ncrp: f64);
 }
 extern "C" {
+    pub fn SetSprp(sid: uintq, sprp: f64);
+}
+extern "C" {
     pub fn SetReactiveSeparate(sid: uintq, irs: bool);
 }
 extern "C" {
@@ -753,6 +784,18 @@ extern "C" {
 }
 extern "C" {
     pub fn SetSparseAceMaxMb(sid: uintq, mb: usize);
+}
+extern "C" {
+    pub fn SetStochastic(sid: uintq, s: bool);
+}
+extern "C" {
+    pub fn SetMajorQuadrant(sid: uintq, q: bool);
+}
+extern "C" {
+    pub fn SetQuadrant(sid: uintq, t: uintq, b: bool);
+}
+extern "C" {
+    pub fn FlipQuadrant(sid: uintq, t: uintq);
 }
 extern "C" {
     pub fn Normalize(sid: uintq);
