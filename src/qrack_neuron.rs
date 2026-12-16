@@ -128,26 +128,23 @@ impl QrackNeuron<'_> {
         self.simulator
     }
 
-    pub fn set_angles(&self, a: Vec<Float>) -> Result<(), QrackError> {
+    pub fn set_angles(&mut self, a: Vec<Float>) -> Result<(), QrackError> {
         // Directly sets the neuron parameters.
         //
         // Set all synaptic parameters of the neuron directly, by a list
         // enumerated over the integer permutations of input qubits.
         //
         // Args:
-        //     a(Vec<f64>): List of input permutation angles
+        //     a(Vec<Float>): List of input permutation angles (2^(number of controls) of them)
         //
         // Raises:
-        //     RuntimeError: QrackNeuron C++ library raised an exception.
+        //     RuntimeError: wrong length.
 
-        if a.len() != (self.amp_count as usize) {
+        if a.len() != self.angles.len() {
             return Err(QrackError{});
         }
-        let mut _a = a.to_vec();
-        unsafe {
-            qrack_system::set_qneuron_angles(self.nid, _a.as_mut_ptr());
-        }
-        self.check_error()
+        self.angles = a;
+        Ok(())
     }
 
     pub fn get_angles(&self) -> Result<Vec<Float>, QrackError> {
@@ -155,18 +152,8 @@ impl QrackNeuron<'_> {
         //
         // Get all synaptic parameters of the neuron directly, as a list
         // enumerated over the integer permutations of input qubits.
-        //
-        // Raises:
-        //     RuntimeError: QrackNeuron C++ library raised an exception.
 
-        let mut result = vec![0.0;self.amp_count as usize];
-        unsafe {
-            qrack_system::get_qneuron_angles(self.nid, result.as_mut_ptr())
-        }
-        if self.get_error() != 0 {
-            return Err(QrackError{});
-        }
-        Ok(result)
+        Ok(self.angles.clone())
     }
 
     pub fn set_alpha(&mut self, a: f64) -> Result<(), QrackError> {
