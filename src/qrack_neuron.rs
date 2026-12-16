@@ -140,7 +140,7 @@ impl QrackNeuron<'_> {
         // Raises:
         //     RuntimeError: QrackNeuron C++ library raised an exception.
 
-        if a.len() != (1 << self.controls.len()) {
+        if a.len() != (self.amp_count as usize) {
             return Err(QrackError{});
         }
         let mut _a = a.to_vec();
