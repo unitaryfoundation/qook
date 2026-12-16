@@ -46,6 +46,7 @@ impl QrackSimulator {
         unsafe {
             sid = qrack_system::init_count(qubit_count, false, false);
             if qrack_system::get_error(sid) != 0 {
+                qrack_system::destroy(sid);
                 return Err(QrackError{});
             }
         }
@@ -79,6 +80,7 @@ impl QrackSimulator {
                                                           is_host_pointer,
                                                           is_sparse);
             if qrack_system::get_error(sid) != 0 {
+                qrack_system::destroy(sid);
                 return Err(QrackError{});
             }
         }
@@ -338,10 +340,11 @@ impl QrackSimulator {
         if b.len() != q.len() {
             return Err(QrackError{});
         }
-        let mut _b = b.to_vec();
+        // (Pauli is a 1-byte enum; the C API takes one i32 per basis.)
+        let mut _b: Vec<i32> = b.iter().map(|x| x.clone() as i32).collect();
         let mut _q = q.to_vec();
         unsafe {
-            qrack_system::Exp(self.sid, _b.len() as u64, _b.as_mut_ptr() as *mut i32, ph, _q.as_mut_ptr() as *mut u64);
+            qrack_system::Exp(self.sid, _b.len() as u64, _b.as_mut_ptr(), ph, _q.as_mut_ptr());
         }
         self.check_error()
     }
@@ -894,11 +897,12 @@ impl QrackSimulator {
         if b.len() != q.len() {
             return Err(QrackError{});
         }
-        let mut _b = b.to_vec();
+        // (Pauli is a 1-byte enum; the C API takes one i32 per basis.)
+        let mut _b: Vec<i32> = b.iter().map(|x| x.clone() as i32).collect();
         let mut _cs = cs.to_vec();
         let mut _q = q.to_vec();
         unsafe {
-            qrack_system::MCExp(self.sid, _b.len() as u64, _b.as_mut_ptr() as *mut i32, ph, _cs.len() as u64, _cs.as_mut_ptr(), _q.as_mut_ptr() as *mut u64);
+            qrack_system::MCExp(self.sid, _b.len() as u64, _b.as_mut_ptr(), ph, _cs.len() as u64, _cs.as_mut_ptr(), _q.as_mut_ptr());
         }
         self.check_error()
     }
@@ -1110,11 +1114,12 @@ impl QrackSimulator {
         if b.len() != q.len() {
             return Err(QrackError{});
         }
-        let mut _b = b.to_vec();
+        // (Pauli is a 1-byte enum; the C API takes one i32 per basis.)
+        let mut _b: Vec<i32> = b.iter().map(|x| x.clone() as i32).collect();
         let mut _q = q.to_vec();
         let result:u64;
         unsafe {
-            result = qrack_system::Measure(self.sid, _b.len() as u64, _b.as_mut_ptr() as *mut i32, _q.as_mut_ptr());
+            result = qrack_system::Measure(self.sid, _b.len() as u64, _b.as_mut_ptr(), _q.as_mut_ptr());
         }
         if self.get_error() != 0 {
             return Err(QrackError{});
@@ -1610,7 +1615,7 @@ impl QrackSimulator {
         // Load Accumalator
         //
         // Quantum counterpart for LDA from MOS-6502 assembly. `t` must be of
-        // the length `(1 << qi.len()) * qv.len() / 8`. It loads each list entry index of t into
+        // the length `(1 << qi.len()) * ((qv.len() + 7) / 8)` (little-endian bytes per entry). It loads each list entry index of t into
         // the qi register and each list entry value into the qv register.
         //
         // Args:
@@ -1621,7 +1626,8 @@ impl QrackSimulator {
         // Raises:
         //     RuntimeError: QrackSimulator raised an exception.
 
-        if (8 * t.len()) < ((1 << qi.len()) * qv.len()) {
+        // (Qrack reads 2^len(qi) entries of ceil(len(qv) / 8) bytes each.)
+        if t.len() < ((1usize << qi.len()) * ((qv.len() + 7) / 8)) {
             return Err(QrackError{});
         }
         let mut _qi = qi.to_vec();
@@ -1637,7 +1643,7 @@ impl QrackSimulator {
         // Add with Carry
         //
         // Quantum counterpart for ADC from MOS-6502 assembly. `t` must be of
-        // the length `(1 << qi.len()) * qv.len() / 8`.
+        // the length `(1 << qi.len()) * ((qv.len() + 7) / 8)` (little-endian bytes per entry).
         // Args:
         //     s(u64): carry qubit index
         //     qi(Vec<u64>): qubit register for index
@@ -1647,7 +1653,8 @@ impl QrackSimulator {
         // Raises:
         //     RuntimeError: QrackSimulator raised an exception.
 
-        if (8 * t.len()) < ((1 << qi.len()) * qv.len()) {
+        // (Qrack reads 2^len(qi) entries of ceil(len(qv) / 8) bytes each.)
+        if t.len() < ((1usize << qi.len()) * ((qv.len() + 7) / 8)) {
             return Err(QrackError{});
         }
         let mut _qi = qi.to_vec();
@@ -1663,7 +1670,7 @@ impl QrackSimulator {
         // Subtract with Carry
         //
         // Quantum counterpart for SBC from MOS-6502 assembly. `t` must be of
-        // the length `(1 << qi.len()) * qv.len() / 8`.
+        // the length `(1 << qi.len()) * ((qv.len() + 7) / 8)` (little-endian bytes per entry).
         // Args:
         //     s(u64): carry qubit index
         //     qi(Vec<u64>): qubit register for index
@@ -1673,7 +1680,8 @@ impl QrackSimulator {
         // Raises:
         //     RuntimeError: QrackSimulator raised an exception.
 
-        if (8 * t.len()) < ((1 << qi.len()) * qv.len()) {
+        // (Qrack reads 2^len(qi) entries of ceil(len(qv) / 8) bytes each.)
+        if t.len() < ((1usize << qi.len()) * ((qv.len() + 7) / 8)) {
             return Err(QrackError{});
         }
         let mut _qi = qi.to_vec();
@@ -1690,7 +1698,7 @@ impl QrackSimulator {
         //
         // Replicates the behaviour of LDA without the index register.
         // For the operation to be unitary, the entries present in `t` must be
-        // unique, and the length of `(1 << q.len()) / 8`.
+        // unique, and the length of `(1 << q.len()) * ((q.len() + 7) / 8)` (little-endian bytes per entry).
         //
         // Args:
         //     q(Vec<u64>): qubit register for value
@@ -1699,7 +1707,8 @@ impl QrackSimulator {
         // Raises:
         //     RuntimeError: QrackSimulator raised an exception.
 
-        if (8 * t.len()) < (1 << q.len()) {
+        // (Qrack reads 2^len(q) entries of ceil(len(q) / 8) bytes each.)
+        if t.len() < ((1usize << q.len()) * ((q.len() + 7) / 8)) {
             return Err(QrackError{});
         }
         let mut _q = q.to_vec();
@@ -2058,12 +2067,15 @@ impl QrackSimulator {
         // Compose quantum description of given qubit with the current system.
         //
         // Args:
-        //    other(QrackSimulator): other QrackSimulator to insert
-        //    q(Vec<u64>): qubit ids in 'other' to compose
+        //    other(QrackSimulator): other QrackSimulator to insert (its state is copied in)
+        //    q(Vec<u64>): new qubit ids, in this simulator, for each qubit of 'other' (one per qubit of 'other')
         //
         // Raises:
         //     RuntimeError: QrackSimulator raised an exception.
 
+        if (q.len() as u64) != other.num_qubits()? {
+            return Err(QrackError{});
+        }
         let mut _q = q.to_vec();
         unsafe {
             qrack_system::Compose(self.sid, other.sid, _q.as_mut_ptr());
@@ -2122,7 +2134,7 @@ impl QrackSimulator {
         self.check_error()
     }
 
-    pub fn in_ket(&self, ket: *mut Float) -> Result<(), QrackError> {
+    pub fn in_ket(&self, ket: &[Float]) -> Result<(), QrackError> {
         // Set state vector
         //
         // Set state vector for the selected simulator ID.
@@ -2130,55 +2142,63 @@ impl QrackSimulator {
         // Warning: State vector is not always the internal representation, leading
         // to sub-optimal performance of the method.
         //
-        // Note: By design of this interface layer between Rust and C++, Qrack
-        // cannot guarantee that your input ket is not insecurely mutated, but it
-        // "promises" you that it does not intend to ever mutate it.
-        //
         // Args:
-        //     ket(*mut f32): the state vector to which simulator will be set
+        //     ket(&[Float]): the state vector to which simulator will be set, as
+        //         interleaved (real, imaginary) pairs: length 2 * 2^num_qubits()
         //
         // Raises:
-        //     RuntimeError: Not implemented for the given builds.
+        //     RuntimeError: wrong length, or not implemented for the given builds.
 
+        if (ket.len() as u64) != (2u64 << self.num_qubits()?) {
+            return Err(QrackError{});
+        }
         unsafe {
-           qrack_system::InKet(self.sid, ket);
+            // (Qrack only reads the input ket.)
+            qrack_system::InKet(self.sid, ket.as_ptr() as *mut Float);
         }
         self.check_error()
     }
 
-    pub fn out_ket(self, ket: *mut Float) -> Result<(), QrackError> {
+    pub fn out_ket(&self, ket: &mut [Float]) -> Result<(), QrackError> {
         // Get state vector
         //
-        // Returns the raw state vector of the simulator.
+        // Writes the raw state vector of the simulator into "ket."
         //
         // Warning: State vector is not always the internal representation, leading
         // to sub-optimal performance of the method.
         //
         // Args:
-        //     ket(*mut f32): the state vector to which simulator will be output
+        //     ket(&mut [Float]): output, as interleaved (real, imaginary) pairs:
+        //         length 2 * 2^num_qubits()
         //
         // Raises:
-        //     RuntimeError: Not implemented for the given builds.
+        //     RuntimeError: wrong length, or not implemented for the given builds.
 
+        if (ket.len() as u64) != (2u64 << self.num_qubits()?) {
+            return Err(QrackError{});
+        }
         unsafe {
-           qrack_system::OutKet(self.sid, ket);
+            qrack_system::OutKet(self.sid, ket.as_mut_ptr());
         }
         self.check_error()
     }
 
-    pub fn out_probs(self, ket: *mut Float) -> Result<(), QrackError> {
+    pub fn out_probs(&self, probs: &mut [Float]) -> Result<(), QrackError> {
         // Get basis state dimension probabilities
         //
-        // Returns the probabilities of each dimension in the raw state vector.
+        // Writes the probabilities of each dimension of the raw state vector into "probs."
         //
         // Args:
-        //     ket(*mut f32): the array to which probabilities will be output
+        //     probs(&mut [Float]): output: length 2^num_qubits()
         //
         // Raises:
-        //     RuntimeError: Not implemented for the given builds.
+        //     RuntimeError: wrong length, or not implemented for the given builds.
 
+        if (probs.len() as u64) != (1u64 << self.num_qubits()?) {
+            return Err(QrackError{});
+        }
         unsafe {
-           qrack_system::OutProbs(self.sid, ket);
+            qrack_system::OutProbs(self.sid, probs.as_mut_ptr());
         }
         self.check_error()
     }
@@ -2309,11 +2329,11 @@ impl QrackSimulator {
         // Returns:
         //     Expectation value
 
-        // Ensure the length of `q` and `c` are appropriate
-        let m = (c.len() >> 1) / q.len();
-        if (q.len() * m) != c.len() {
+        // Ensure the length of `q` and `c` are appropriate: 2 entries per qubit, of m 64-bit words each
+        if q.is_empty() || c.is_empty() || (c.len() % (q.len() << 1)) != 0 {
             return Err(QrackError{});
         }
+        let m = c.len() / (q.len() << 1);
         let mut _q = q.to_vec();
         let mut _c = c.to_vec();
 
@@ -2348,11 +2368,11 @@ impl QrackSimulator {
         // Returns:
         //     Expectation value
 
-        // Ensure the length of `q` and `c` are appropriate
-        let m = (c.len() >> 1) / q.len();
-        if (q.len() * m) != c.len() {
+        // Ensure the length of `q` and `c` are appropriate: 2 entries per qubit, of m 64-bit words each
+        if q.is_empty() || c.is_empty() || (c.len() % (q.len() << 1)) != 0 {
             return Err(QrackError{});
         }
+        let m = c.len() / (q.len() << 1);
         let mut _q = q.to_vec();
         let mut _c = c.to_vec();
 
@@ -2619,12 +2639,13 @@ impl QrackSimulator {
             return Err(QrackError{});
         }
         let mut _q = q.to_vec();
-        let mut _b = b.to_vec();
+        // (Pauli is a 1-byte enum; the C API takes one u64 per basis.)
+        let mut _b: Vec<u64> = b.iter().map(|x| x.clone() as u64).collect();
 
         // Call the Qrack library function
         let result:f64;
         unsafe {
-            result = qrack_system::PauliExpectation(self.sid, _q.len() as u64, _q.as_mut_ptr(), _b.as_mut_ptr() as *mut u64)
+            result = qrack_system::PauliExpectation(self.sid, _q.len() as u64, _q.as_mut_ptr(), _b.as_mut_ptr())
         };
 
         if self.get_error() != 0 {
@@ -2715,11 +2736,11 @@ impl QrackSimulator {
         // Returns:
         //     Variance
 
-        // Ensure the length of `q` and `c` are appropriate
-        let m = c.len() / (q.len() << 1);
-        if (q.len() * m) != c.len() {
+        // Ensure the length of `q` and `c` are appropriate: 2 entries per qubit, of m 64-bit words each
+        if q.is_empty() || c.is_empty() || (c.len() % (q.len() << 1)) != 0 {
             return Err(QrackError{});
         }
+        let m = c.len() / (q.len() << 1);
         let mut _q = q.to_vec();
         let mut _c = c.to_vec();
 
@@ -2754,11 +2775,11 @@ impl QrackSimulator {
         // Returns:
         //     Variance
 
-        // Ensure the length of `q` and `c` are appropriate
-        let m = c.len() / (q.len() << 1);
-        if (q.len() * m) != c.len() {
+        // Ensure the length of `q` and `c` are appropriate: 2 entries per qubit, of m 64-bit words each
+        if q.is_empty() || c.is_empty() || (c.len() % (q.len() << 1)) != 0 {
             return Err(QrackError{});
         }
+        let m = c.len() / (q.len() << 1);
         let mut _q = q.to_vec();
         let mut _c = c.to_vec();
 
@@ -3026,12 +3047,13 @@ impl QrackSimulator {
             return Err(QrackError{});
         }
         let mut _q = q.to_vec();
-        let mut _b = b.to_vec();
+        // (Pauli is a 1-byte enum; the C API takes one u64 per basis.)
+        let mut _b: Vec<u64> = b.iter().map(|x| x.clone() as u64).collect();
 
         // Call the Qrack library function
         let result:f64;
         unsafe {
-            result = qrack_system::PauliVariance(self.sid, _q.len() as u64, _q.as_mut_ptr(), _b.as_mut_ptr() as *mut u64)
+            result = qrack_system::PauliVariance(self.sid, _q.len() as u64, _q.as_mut_ptr(), _b.as_mut_ptr())
         };
 
         if self.get_error() != 0 {
@@ -3060,11 +3082,12 @@ impl QrackSimulator {
         if b.len() != q.len() {
             return Err(QrackError{});
         }
-        let mut _b = b.to_vec();
+        // (Pauli is a 1-byte enum; the C API takes one i32 per basis.)
+        let mut _b: Vec<i32> = b.iter().map(|x| x.clone() as i32).collect();
         let mut _q = q.to_vec();
         let result:f64;
         unsafe {
-            result = qrack_system::JointEnsembleProbability(self.sid, _b.len() as u64, _b.as_mut_ptr() as *mut i32, _q.as_mut_ptr());
+            result = qrack_system::JointEnsembleProbability(self.sid, _b.len() as u64, _b.as_mut_ptr(), _q.as_mut_ptr());
         }
         if self.get_error() != 0 {
             return Err(QrackError{});
@@ -3283,7 +3306,7 @@ impl QrackSimulator {
         self.check_error()
     }
 
-    pub fn set_t_injection(self, iti: bool) -> Result<(), QrackError> {
+    pub fn set_t_injection(&self, iti: bool) -> Result<(), QrackError> {
         // Set t-injection option
         //
         // If t-injection is available, then this method turns it off/on.
@@ -3301,7 +3324,7 @@ impl QrackSimulator {
         self.check_error()
     }
 
-    pub fn set_use_exact_near_clifford(self, enc: bool) -> Result<(), QrackError> {
+    pub fn set_use_exact_near_clifford(&self, enc: bool) -> Result<(), QrackError> {
         // Set option to use exact near-Clifford simulation
         //
         // If t-injection is available, this method turns exact near-Clifford
@@ -3319,7 +3342,7 @@ impl QrackSimulator {
         self.check_error()
     }
 
-    pub fn set_noise_parameter(self, np: f64) -> Result<(), QrackError> {
+    pub fn set_noise_parameter(&self, np: f64) -> Result<(), QrackError> {
         // Set noise parameter option
         //
         // If noisy simulation is on, then this set the depolarization
@@ -3370,7 +3393,7 @@ impl QrackSimulator {
         self.check_error()
     }
 
-    pub fn normalize(self) -> Result<(), QrackError> {
+    pub fn normalize(&self) -> Result<(), QrackError> {
         // Normalize the state
         //
         // This should never be necessary to use unless

@@ -78,9 +78,9 @@ impl Drop for QrackNeuron<'_> {
 impl QrackNeuron<'_> {
     // private functions
     fn get_error(&self) -> i32 {
-        unsafe {
-            qrack_system::get_error(self.nid)
-        }
+        // (Qrack reports neuron exceptions through the neuron's simulator, as PyQrack checks them; the
+        // simulator error table must not be indexed by a neuron id.)
+        self.simulator.get_error()
     }
     fn check_error(&self) -> Result<(), QrackError> {
         if self.get_error() != 0 {
@@ -106,7 +106,7 @@ impl QrackNeuron<'_> {
                 _controls.as_mut_ptr() as *mut u64,
                 trgt
             );
-            if qrack_system::get_error(nid) != 0 {
+            if qrack_system::get_error(sim.get_sid()) != 0 {
                 return Err(QrackError{});
             }
         }
@@ -140,6 +140,9 @@ impl QrackNeuron<'_> {
         // Raises:
         //     RuntimeError: QrackNeuron C++ library raised an exception.
 
+        if a.len() != (1 << self.controls.len()) {
+            return Err(QrackError{});
+        }
         let mut _a = a.to_vec();
         unsafe {
             qrack_system::set_qneuron_angles(self.nid, _a.as_mut_ptr());
@@ -166,32 +169,17 @@ impl QrackNeuron<'_> {
         Ok(result)
     }
 
-    pub fn set_alpha(mut self, a: f64) -> Result<(), QrackError> {
-        // Set the neuron 'alpha' parameter.
-        //
-        // To enable nonlinear activation, `QrackNeuron` has an 'alpha'
-        // parameter that is applied as a power to its angles, before
-        // learning and prediction. This makes the activation function
-        // sharper (or less sharp).
-        //
-        // Raises:
-        //     RuntimeError: QrackNeuron C++ library raised an exception.
+    pub fn set_alpha(&mut self, a: f64) -> Result<(), QrackError> {
+        // Set the neuron "alpha" parameter (for the activation functions that take one).
 
         self.alpha = a;
         Ok(())
     }
 
-    pub fn set_activation_fn(mut self, f: NeuronActivationFn) -> Result<(), QrackError> {
-        // Sets the activation function of this QrackNeuron
-        //
-        // Nonlinear activation functions can be important to neural net
-        // applications, like DNN. The available activation functions are
-        // enumerated in `NeuronActivationFn`. 
-        //
-        // Raises:
-        //     RuntimeError: QrackNeuron C++ library raised an exception.
+    pub fn set_activation_fn(&mut self, f: NeuronActivationFn) -> Result<(), QrackError> {
+        // Set the neuron activation function.
 
-        self.activation_fn = f.clone();
+        self.activation_fn = f;
         Ok(())
     }
 

@@ -7,6 +7,8 @@ fn main() {
 
     // Tell cargo to invalidate the built crate whenever the wrapper changes
     println!("cargo:rerun-if-changed=include/pinvoke_api.hpp", );
+    // (Include paths for a Qrack installation outside the system default go through this variable.)
+    println!("cargo:rerun-if-env-changed=BINDGEN_EXTRA_CLANG_ARGS");
 
     // The bindgen::Builder is the main entry point
     // to bindgen, and lets you build up options for
@@ -23,8 +25,11 @@ fn main() {
         // Unwrap the Result and panic on failure.
         .expect("Unable to generate bindings");
 
-    // Write the bindings to the qrack_system.rs file.
+    // Write the bindings to $OUT_DIR/qrack_system.rs (included by src/qrack_system.rs). They depend on the
+    // installed Qrack's qrack/common/config.h (e.g. FPPOW sets real1_s), so they are generated per build, and
+    // never written into the source tree (which also lets `cargo publish` verify the package).
+    let out_path = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("qrack_system.rs");
     bindings
-        .write_to_file("src/qrack_system.rs")
+        .write_to_file(out_path)
         .expect("Couldn't write bindings!");
 }
